@@ -1,6 +1,8 @@
 name: ticketrush
 
 networks:
+  app:
+    internal: true
   data:
     internal: true    #sem saída para a Internet
 
@@ -9,6 +11,25 @@ volumes:
   dbdata:
 
 services:
+  api:
+    build: ./app
+    restart: unless-stopped
+    env_file: .env
+    environment: { REDIS_HOST: redis, POSTGRES_HOST: db}
+    networks: [app, data]
+    depends_on:
+      redis: { condition: service_healthy }
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    deploy:
+      replicas: 3
+      resources:
+        limits: { cpus: "0.50", memory: 256M }
   redis:
     image: redis:8-alpine
     restart: unless-stopped
