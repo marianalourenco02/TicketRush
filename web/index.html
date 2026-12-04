@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt">
+<meta charset="utf-8">
+<title>TicketRush</title>
+<body style="font-family:sans-serif;max-width:600px;margin:2rem auto">
+<h1>TicketRush</h1>
+<div id="ev">A carregar...</div>
+<pre id="out"></pre>
+<script>
+async function load(){
+    const d = await (await fetch('/events')).json();
+    document.getElementById('ev').innerHTML = d.events.map(e => 
+        `<p><b>${e.name}</b> - stock ${e.stock}/${e.capacity}
+        <button onclick="reserve(${e.id})">Reservar</button></p>`).join('');
+}
+async function reserve(id){
+    const r = await fetch('/tickets/reserve',{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({event_id:id,customer:'demo'})});
+    document.getElementById('out').textContent = r.status+' '+await r.text();
+    load();
+}
+load();
+</script>    
+</body>
+</html>
