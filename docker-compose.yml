@@ -10,6 +10,7 @@ networks:
 volumes:
   redisdata:
   dbdata:
+  backups:
 
 services:
   api:
@@ -73,6 +74,27 @@ services:
       resources:
         limits: { cpus: "0.50", memory: 128M }
   
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    command: ["sh", "/backup.sh"]
+    env_file: .env
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - backups:/backup
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name '*.dump' -mmin -10)\""]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+    deploy:
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+
   redis:
     image: redis:8-alpine
     restart: unless-stopped
