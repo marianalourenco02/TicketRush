@@ -30,6 +30,28 @@ services:
       replicas: 3
       resources:
         limits: { cpus: "0.50", memory: 256M }
+
+  worker:
+    build: ./app
+    command: ["python", "worker.py"]
+    restart: unless-stopped
+    env_file: .env
+    environment: { REDIS_HOST: redis, POSTGRES_HOST: db }
+    networks: [data]
+    depends_on:
+      redis: { condition: service_healthy }
+      db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "test -n \"$$(find /tmp/alive -mmin -1 2>/dev/null)\""]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+      start_period: 15s
+    deploy:
+      replicas: 2
+      resources:
+        limits: { cpus: "0.25", memory: 128M }
+
   redis:
     image: redis:8-alpine
     restart: unless-stopped
@@ -46,7 +68,7 @@ services:
     deploy:
       resources:
         limits: { cpus: "0.50", memory: 256M }
-  
+
   db:
     image: postgres:17-alpine
     restart: unless-stopped
