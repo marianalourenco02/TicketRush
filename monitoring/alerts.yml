@@ -1,0 +1,17 @@
+groups:
+  - name: ticketrush
+    rules:
+      - alert: ReplicaApiEmFalta
+        expr: (count(up{job="api"} == 1) or vector(0)) < 3
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Menos de 3 réplicas da API ativas"
+      - alert: TaxaDeErrosAlta
+        expr: sum(rate(http_requests_total{status=~"5.."}[2m])) / sum(rate(http_requests_total[2m])) > 0.001
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Mais de 0,1% dos pedidos com erro 5xx"
