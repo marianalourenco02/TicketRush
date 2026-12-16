@@ -1,11 +1,15 @@
 import json, os, socket, time, uuid
 from psycopg2 import pool
 import redis
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, g, Response
+from prometheus_client import Counter, Histogram, CollectorRegistry, multiprocess, generate_latest, CONTENT_TYPE_LATEST
 
 app = Flask(__name__)
 HOST = socket.gethostname()     #identifica a réplica que respondeu
 QUEUE = "queue:orders"
+REQS = Counter("http_requests_total", "Pedidos HTTP", ["method", "endpoint", "status"])
+LAT = Histogram("http_request_duration_seconds", "Latencia dos pedidos", ["endpoint"],
+                buckets=(0.01, 0.025, 0.05, 0.1, 0.15, 0.25, 0.5, 1, 2.5))
 
 r = redis.Redis(host=os.environ.get("REDIS_HOST", "redis"),
                 password=os.environ["REDIS_PASSWORD"], decode_responses=True,
@@ -102,3 +106,21 @@ def order(order_id):
 @app.get("/api/stats")
 def stats():
     return jsonify(queue=r.llen(QUEUE), processing=r.llen("queue:processing"))
+
+@app.before_request
+def start_timer():
+    g.t0 = time.perf_counter()
+
+@app.after_request
+def record_metrics(resp):
+    ep = request.url_rule.rule if request.url_rule else "unmatched"
+    if ep not in ("/metrics", "/api/health"):
+        REQS.labels(request.method, ep, str(resp.status_code)).inc()
+        LAT.labels(ep).observe(time.perf_counter() - g.t0)
+    return resp
+
+@app.get("/metrics")
+def metrics():
+    registry = CollectorRegistry()
+    multiprocess.MultiProcessCollector(registry)
+    return Response(generate_latest(registry), mimetype=CONTENT_TYPE_LATEST)
