@@ -87,7 +87,7 @@ services:
     env_file: .env
     volumes:
       - ./backup/backup.sh:/backup.sh:ro
-      - backups:/backup
+      - backups:/backups
     networks: [data]
     depends_on:
       db: { condition: service_healthy }
